@@ -1,15 +1,24 @@
-'use client';
+﻿'use client';
 
-import React from 'react';
-import { Flame, Clock, Scissors, Play, MessageSquareQuote, Hash, UserCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Flame, Clock, Scissors, MessageSquareQuote, Hash, UserCheck, ChevronDown, ChevronUp, FileText } from 'lucide-react';
 import { ClipSegment } from '@/lib/types';
+import { TranscriptSegment } from '@/lib/whisper';
 
 interface ViralClipCardProps {
   clip: ClipSegment;
+  transcriptSegments: TranscriptSegment[];
   onOpenStudio: (clip: ClipSegment) => void;
 }
 
-export const ViralClipCard: React.FC<ViralClipCardProps> = ({ clip, onOpenStudio }) => {
+export const ViralClipCard: React.FC<ViralClipCardProps> = ({ clip, transcriptSegments, onOpenStudio }) => {
+  const [showTranscript, setShowTranscript] = useState(false);
+
+  // Ambil segmen transkrip yang masuk dalam rentang waktu klip ini
+  const clipTranscript = transcriptSegments.filter(
+    (s) => s.end > clip.startTime && s.start < clip.endTime
+  );
+
   const getScoreColor = (score: number) => {
     if (score >= 92) return 'from-amber-400 to-red-500 text-amber-300 border-amber-500/30';
     if (score >= 85) return 'from-brand-violet to-brand-purple text-purple-300 border-purple-500/30';
@@ -27,10 +36,11 @@ export const ViralClipCard: React.FC<ViralClipCardProps> = ({ clip, onOpenStudio
   };
 
   const hookInfo = getHookBadge(clip.hookType);
+  const scoreColor = getScoreColor(clip.viralScore);
 
   return (
     <div className="glass-card rounded-2xl p-5 border border-white/10 flex flex-col justify-between space-y-4 hover:border-brand-violet/40 transition-all duration-300">
-      
+
       {/* Top Header & Score */}
       <div>
         <div className="flex items-center justify-between mb-3">
@@ -45,28 +55,63 @@ export const ViralClipCard: React.FC<ViralClipCardProps> = ({ clip, onOpenStudio
         </div>
 
         {/* Title */}
-        <h3 className="text-base font-bold text-white group-hover:text-brand-purple transition-colors leading-snug">
-          {clip.title}
-        </h3>
+        <h3 className="text-base font-bold text-white leading-snug">{clip.title}</h3>
 
-        {/* Hook Sentence */}
-        <div className="mt-3 p-3 rounded-xl bg-dark-800/80 border border-white/5 text-xs italic text-gray-300 flex items-start space-x-2">
-          <MessageSquareQuote className="w-4 h-4 text-brand-violet flex-shrink-0 mt-0.5" />
-          <span>{clip.hook}</span>
-        </div>
+        {/* Quote — tampil kalau ada */}
+        {clip.quote && (
+          <div className="mt-3 p-3 rounded-xl bg-black/50 border border-amber-400/20 text-center">
+            <MessageSquareQuote className="w-4 h-4 text-amber-400 mx-auto mb-1" />
+            <p className="text-xs text-amber-200 italic font-medium leading-relaxed">
+              &ldquo;{clip.quote}&rdquo;
+            </p>
+          </div>
+        )}
+
+        {/* Hook (jika tidak ada quote) */}
+        {!clip.quote && (
+          <div className="mt-3 p-3 rounded-xl bg-dark-800/80 border border-white/5 text-xs italic text-gray-300 flex items-start space-x-2">
+            <MessageSquareQuote className="w-4 h-4 text-brand-violet flex-shrink-0 mt-0.5" />
+            <span>{clip.hook}</span>
+          </div>
+        )}
 
         {/* Summary */}
-        <p className="mt-2 text-xs text-gray-400 line-clamp-2 leading-relaxed">
-          {clip.summary}
-        </p>
+        <p className="mt-2 text-xs text-gray-400 line-clamp-2 leading-relaxed">{clip.summary}</p>
+
+        {/* Transkrip expandable */}
+        {clipTranscript.length > 0 && (
+          <div className="mt-3">
+            <button
+              onClick={() => setShowTranscript(!showTranscript)}
+              className="flex items-center space-x-1.5 text-[11px] text-gray-400 hover:text-brand-cyan transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Transkrip ({clipTranscript.length} segmen)</span>
+              {showTranscript ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+
+            {showTranscript && (
+              <div className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-dark-900/80 border border-white/5 p-3 space-y-1.5">
+                {clipTranscript.map((seg, i) => (
+                  <div key={i} className="flex items-start space-x-2">
+                    <span className="text-[10px] text-brand-cyan font-mono flex-shrink-0 pt-0.5">
+                      {seg.start.toFixed(0)}s
+                    </span>
+                    <p className="text-[11px] text-gray-300 leading-relaxed">{seg.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Meta Info & Framing */}
+      {/* Meta Info */}
       <div className="space-y-3 pt-3 border-t border-white/10">
         <div className="flex items-center justify-between text-xs text-gray-400">
           <span className="flex items-center space-x-1">
             <Clock className="w-3.5 h-3.5 text-brand-cyan" />
-            <span>{clip.startTime.toFixed(0)}s - {clip.endTime.toFixed(0)}s ({clip.duration.toFixed(0)}s)</span>
+            <span>{clip.startTime.toFixed(0)}s – {clip.endTime.toFixed(0)}s ({clip.duration.toFixed(0)}s)</span>
           </span>
           <span className="flex items-center space-x-1 text-gray-300">
             <UserCheck className="w-3.5 h-3.5 text-brand-purple" />

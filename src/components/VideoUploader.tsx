@@ -50,7 +50,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
       if (data.success && data.info) {
         onVideoSelected({
           type: 'youtube',
-          url: data.info.filePath,
+          url: data.info.videoUrl,
           title: data.info.title,
           duration: data.info.duration,
           thumbnail: data.info.thumbnail,

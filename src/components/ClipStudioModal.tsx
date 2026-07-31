@@ -1,21 +1,24 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useRef } from 'react';
 import {
-  X, Scissors, Download, Copy, Play, Pause, Check, Loader2,
-  Smartphone, Monitor, Square, Users, User, Type, Palette, Sliders
+  X, Scissors, Download, Copy, Play, Pause, Check, Loader2, FileText,
+  Smartphone, Monitor, Square, Users, User, Type, Palette, Sliders, MessageSquareQuote
 } from 'lucide-react';
 import { ClipSegment, AspectRatio, FramingMode, SubtitleSettings, VideoSourceInfo } from '@/lib/types';
+import { TranscriptSegment } from '@/lib/whisper';
 
 interface ClipStudioModalProps {
   clip: ClipSegment | null;
   videoSource: VideoSourceInfo | null;
+  transcriptSegments: TranscriptSegment[];
   onClose: () => void;
 }
 
 export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
   clip,
   videoSource,
+  transcriptSegments,
   onClose,
 }) => {
   if (!clip || !videoSource) return null;
@@ -37,6 +40,9 @@ export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
   });
 
   const [isRendering, setIsRendering] = useState(false);
+  const [quoteEnabled, setQuoteEnabled] = useState<boolean>(!!clip.quote);
+  const [quoteText, setQuoteText] = useState<string>(clip.quote || '');
+  const [currentTime, setCurrentTime] = useState<number>(startTime);
   const [renderedClipUrl, setRenderedClipUrl] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
@@ -73,6 +79,7 @@ export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
           framingMode,
           subtitleSettings,
           subtitleText: clip.hook || 'AI VIRAL SHORT',
+          quoteText: quoteEnabled ? quoteText : undefined,
         }),
       });
 
@@ -146,7 +153,7 @@ export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
               ) : (
                 <video
                   ref={videoRef}
-                  src={videoSource.url}
+                  src={videoSource.url} onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                   className="w-full h-full object-cover"
                   onEnded={() => setIsPlaying(false)}
                 />
@@ -179,6 +186,29 @@ export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
               </p>
             </div>
           </div>
+
+
+            {/* Transkrip Klip */}
+            {(() => {
+              const segs = transcriptSegments.filter(s => s.end > clip.startTime && s.start < clip.endTime);
+              if (segs.length === 0) return null;
+              return (
+                <div className="w-full">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <FileText className="w-4 h-4 text-brand-cyan" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-300">Transkrip Segmen Klip</span>
+                  </div>
+                  <div className="max-h-48 overflow-y-auto rounded-xl bg-dark-900/80 border border-white/5 p-3 space-y-2">
+                    {segs.map((seg, i) => (
+                      <div key={i} className="flex items-start space-x-2">
+                        <span className="text-[10px] text-brand-cyan font-mono flex-shrink-0 pt-0.5">{seg.start.toFixed(0)}s</span>
+                        <p className="text-[11px] text-gray-300 leading-relaxed">{seg.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
           {/* Right Column: Editing Controls (7 cols) */}
           <div className="lg:col-span-7 space-y-6">
@@ -290,6 +320,35 @@ export const ClipStudioModal: React.FC<ClipStudioModalProps> = ({
                       <option value="center">Tengah Frame</option>
                     </select>
                   </div>
+                </div>
+              )}
+            </div>
+            {/* 3b. Quote Pembicara */}
+            <div>
+              <label className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-gray-300 mb-2">
+                <span className="flex items-center space-x-2">
+                  <MessageSquareQuote className="w-4 h-4 text-amber-400" />
+                  <span>3b. Quote Pembicara (Podcast Style)</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={quoteEnabled}
+                  onChange={(e) => setQuoteEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-amber-400 cursor-pointer"
+                />
+              </label>
+              {quoteEnabled && (
+                <textarea
+                  value={quoteText}
+                  onChange={(e) => setQuoteText(e.target.value)}
+                  rows={2}
+                  placeholder="Quote terbaik dari pembicara..."
+                  className="w-full px-3 py-2 rounded-lg bg-dark-800 border border-amber-400/30 text-white text-xs font-medium resize-none focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all placeholder-gray-500"
+                />
+              )}
+              {quoteEnabled && quoteText && (
+                <div className="mt-2 p-3 rounded-xl bg-black/60 border border-amber-400/20 text-center">
+                  <p className="text-amber-300 text-xs font-bold italic leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
                 </div>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+﻿import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ClipSegment } from './types';
 
 export async function analyzeVideoForViralClips(
@@ -6,69 +6,78 @@ export async function analyzeVideoForViralClips(
   durationSeconds: number,
   userApiKey?: string,
   customPrompt?: string,
-  heatmapData?: { start_time: number; end_time: number; value: number }[]
+  heatmapData?: { start_time: number; end_time: number; value: number }[],
+  transcript?: string,
 ): Promise<ClipSegment[]> {
   const apiKey = userApiKey || process.env.GEMINI_API_KEY;
 
   if (apiKey) {
     try {
       const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
-      // Identify most replayed timestamps if heatmap exists
       let heatmapContext = '';
       if (heatmapData && heatmapData.length > 0) {
-        // Sort by value descending and take top 5 peaks
         const peaks = [...heatmapData]
           .sort((a, b) => b.value - a.value)
           .slice(0, 5)
-          .map(p => `from ${p.start_time}s to ${p.end_time}s (intensity: ${p.value.toFixed(2)})`);
-        heatmapContext = `\nCRITICAL: YouTube heatmap shows the most replayed / popular segments at these intervals:\n${peaks.join('\n')}\nPrioritize selecting clip timestamps near or covering these peaks!`;
+          .map((p) => `dari ${p.start_time}s sampai ${p.end_time}s (intensitas: ${p.value.toFixed(2)})`);
+        heatmapContext = `\nCRITICAL: YouTube heatmap menunjukkan segmen paling banyak ditonton ulang:\n${peaks.join('\n')}\nPrioritaskan timestamp klip di dekat atau mencakup peak ini!`;
       }
 
-      const prompt = `You are a viral TikTok, Reels, and YouTube Shorts editor expert.
-Analyze a video titled "${videoTitle}" with duration of ${durationSeconds} seconds.${heatmapContext}
+      let transcriptContext = '';
+      if (transcript && transcript.length > 0) {
+        const maxChars = 12000;
+        const trimmed = transcript.length > maxChars
+          ? transcript.slice(0, maxChars) + '\n...[transkrip dipotong]'
+          : transcript;
+        transcriptContext = `\n\nTRANSKRIPSI VIDEO (dengan timestamp per segmen):\n${trimmed}\n\nGunakan transkrip di atas untuk:\n1. Menentukan bagian paling menarik berdasarkan ISI KONTEN\n2. Mengisi field "quote" dengan 1 kalimat terbaik/paling impactful dari pembicara dalam rentang klip tersebut (ambil langsung dari transkrip, bukan karangan). Kalau ada transkrip, field "quote" harus terisi.`;
+      }
 
-Generate 15 to 20 highly engaging, viral-potential short clip segments.
-Rules:
-- IMPORTANT: Duration of each clip must be strictly between 15 seconds and 120 seconds (2 minutes). Do NOT exceed 120 seconds.
-- If a popular/high-intensity heatmap range is long, divide it into multiple consecutive clips (e.g. part 1, part 2) of maximum 120 seconds each.
-- Return ONLY a valid JSON array matching this TypeScript structure without markdown wrapping:
+      const prompt = `Kamu adalah editor TikTok, Reels, dan YouTube Shorts yang ahli memilih klip viral.
+Analisis video berjudul "${videoTitle}" dengan durasi ${durationSeconds} detik.${heatmapContext}${transcriptContext}
+
+Hasilkan 15 hingga 20 segmen klip pendek yang sangat engaging dan berpotensi viral.
+Aturan:
+- Durasi setiap klip WAJIB antara 15 detik hingga 120 detik. JANGAN melebihi 120 detik.
+- Kalau range populer terlalu panjang, pecah jadi beberapa klip berurutan masing-masing maksimal 120 detik.
+- Kembalikan HANYA array JSON valid sesuai struktur TypeScript berikut tanpa markdown wrapping:
 [
   {
     "id": "clip-1",
-    "title": "Short punchy clip title",
-    "hook": "Strong opening hook sentence",
-    "summary": "Brief summary of what happens in this clip",
+    "title": "Judul klip yang singkat dan menarik",
+    "hook": "Kalimat pembuka hook yang kuat",
+    "quote": "Kutipan terbaik dari pembicara dalam klip ini (langsung dari transkrip, max 15 kata)",
+    "summary": "Ringkasan singkat isi klip ini",
     "startTime": 1.0,
     "endTime": 8.0,
     "duration": 7.0,
     "viralScore": 95,
-    "suggestedCaption": "Viral caption with hashtags #viral #podcast #shorts",
+    "suggestedCaption": "Caption viral dengan hashtag #viral #podcast #shorts",
     "tags": ["podcast", "insights", "tech"],
     "hookType": "shocking",
     "recommendedFraming": "center"
   }
 ]
 
-Rules:
-- viralScore must be an integer between 75 and 99.
-- hookType must be one of: "question", "shocking", "story", "controversial", "insightful".
-- recommendedFraming must be one of: "center", "speaker_left", "speaker_right", "stacked_split", "blur_bg".
-- Ensure startTime and endTime are STRICTLY within the video duration (0 to ${durationSeconds} seconds).
-${customPrompt ? `Additional user instructions: ${customPrompt}` : ''}`;
+Aturan tambahan:
+- viralScore harus integer antara 75 dan 99.
+- hookType harus salah satu dari: "question", "shocking", "story", "controversial", "insightful".
+- recommendedFraming harus salah satu dari: "center", "speaker_left", "speaker_right", "stacked_split", "blur_bg".
+- Pastikan startTime dan endTime BENAR-BENAR dalam rentang durasi video (0 hingga ${durationSeconds} detik).
+- Field "quote" WAJIB diisi dengan kalimat yang diambil langsung dari transkrip jika transkrip tersedia (tidak boleh kosong atau dibuat-buat).
+${customPrompt ? `Instruksi tambahan dari user: ${customPrompt}` : ''}`;
 
       const result = await model.generateContent(prompt);
       const responseText = result.response.text();
-      
       const cleanedJson = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
       const parsedClips: ClipSegment[] = JSON.parse(cleanedJson);
-      
+
       if (Array.isArray(parsedClips) && parsedClips.length > 0) {
         return parsedClips;
       }
     } catch (err) {
-      console.warn('Gemini AI API call failed or key invalid, falling back to Smart Heuristic Engine:', err);
+      console.warn('Gemini API call failed, falling back to heuristic:', err);
     }
   }
 
@@ -78,72 +87,53 @@ ${customPrompt ? `Additional user instructions: ${customPrompt}` : ''}`;
 function generateSmartHeuristicClips(
   title: string,
   duration: number,
-  heatmapData?: { start_time: number; end_time: number; value: number }[]
+  heatmapData?: { start_time: number; end_time: number; value: number }[],
 ): ClipSegment[] {
   const d = Math.max(10, duration);
-  
   const cleanTitle = title.replace(/[_\-\(\)#]/g, ' ').replace(/\s+/g, ' ').trim();
-  const titleKeywords = cleanTitle.split(' ').filter(w => w.length > 3).slice(0, 3);
+  const titleKeywords = cleanTitle.split(' ').filter((w) => w.length > 3).slice(0, 3);
   const topic = titleKeywords.length > 0 ? titleKeywords.join(' ') : 'Topik Utama';
-
-  // Check if title has sports keywords
   const isSports = /vs|goal|match|highlight|sepakbola|football|bola|lapangan|pertandingan/i.test(cleanTitle);
   const defaultFraming = isSports ? ('blur_bg' as const) : ('center' as const);
 
-  // Generate dynamic segment list up to 20 clips based on duration & heatmap peaks
   const segmentsList: { start: number; end: number; title: string; hook: string }[] = [];
-  
+
   if (heatmapData && heatmapData.length > 0) {
-    // Sort peaks descending by replay intensity value
     const sortedPeaks = [...heatmapData].sort((a, b) => b.value - a.value);
-    
     let clipIndex = 1;
     for (const peak of sortedPeaks) {
       if (segmentsList.length >= 20) break;
-
       const peakDuration = peak.end_time - peak.start_time;
-      const maxClipDuration = 120; // 2 minutes maximum
-
+      const maxClipDuration = 120;
       if (peakDuration > maxClipDuration) {
-        // Divide long peak range into consecutive 120s sub-clips
         let currentStart = peak.start_time;
         let partIndex = 1;
         while (currentStart < peak.end_time && segmentsList.length < 20) {
           const currentEnd = Math.min(peak.end_time, currentStart + maxClipDuration);
-          if (currentEnd - currentStart >= 10) { // Only take segments at least 10s
+          if (currentEnd - currentStart >= 10) {
             segmentsList.push({
-              start: currentStart,
-              end: currentEnd,
+              start: currentStart, end: currentEnd,
               title: `[Momen Populer Puncak ${clipIndex} - Bagian ${partIndex}] ${topic}`,
-              hook: isSports 
-                ? `"Puncak aksi seru bagian ke-${partIndex} dari momen terpopuler laga ini!"` 
-                : `"Ini kelanjutan bagian ke-${partIndex} dari cuplikan paling dicari!"`
+              hook: isSports ? `"Puncak aksi seru bagian ke-${partIndex}!"` : `"Kelanjutan bagian ke-${partIndex} dari cuplikan paling dicari!"`,
             });
             partIndex++;
           }
           currentStart = currentEnd;
         }
       } else {
-        // Standard peak range
         let start = peak.start_time;
         let end = peak.end_time;
-        if (end - start < 15) {
-          end = Math.min(d, start + 30);
-        }
+        if (end - start < 15) end = Math.min(d, start + 30);
         segmentsList.push({
-          start,
-          end,
+          start, end,
           title: `[Momen Terpopuler Puncak ${clipIndex}] ${topic}`,
-          hook: isSports
-            ? `"Detik-detik aksi terpopuler yang paling banyak ditonton ulang!"`
-            : `"Masuk ke segmen perbincangan terhangat yang paling banyak diulang!"`
+          hook: isSports ? `"Detik-detik aksi terpopuler!"` : `"Segmen perbincangan terhangat!"`,
         });
       }
       clipIndex++;
     }
   }
 
-  // Fallback to time slices if no heatmap data or too few clips generated
   if (segmentsList.length < 15) {
     const sliceCount = 15 - segmentsList.length;
     const sliceDuration = d / (sliceCount + 1);
@@ -152,46 +142,38 @@ function generateSmartHeuristicClips(
       const end = Math.min(d, start + Math.min(60, sliceDuration * 0.8));
       if (end - start >= 10) {
         segmentsList.push({
-          start,
-          end,
-          title: isSports ? `Aksi Pilihan Pertandingan - Bagian ${i + 1}` : `Segmen Pembahasan Menarik ${topic} - Bagian ${i + 1}`,
-          hook: isSports 
-            ? `"Berikut aksi pilihan dari jalannya laga yang seru!"`
-            : `"Simak penjelasan menarik lainnya dari pembahasan kali ini."`
+          start, end,
+          title: isSports ? `Aksi Pilihan - Bagian ${i + 1}` : `Segmen Menarik ${topic} - Bagian ${i + 1}`,
+          hook: isSports ? `"Aksi pilihan dari laga seru!"` : `"Penjelasan menarik dari pembahasan ini."`,
         });
       }
     }
   }
 
-  // Map to ClipSegment structure
+  const hookTypes: ('question' | 'shocking' | 'story' | 'controversial' | 'insightful')[] = [
+    'shocking', 'question', 'insightful', 'controversial', 'story',
+  ];
+
   return segmentsList.slice(0, 20).map((seg, idx) => {
     let s = Math.max(0, seg.start);
     let e = Math.min(d, seg.end);
-    if (s >= e) {
-      s = Math.max(0, e - 15);
-    }
-    
-    // Choose dynamic hook type & tags
-    const hookTypes: ('question' | 'shocking' | 'story' | 'controversial' | 'insightful')[] = [
-      'shocking', 'question', 'insightful', 'controversial', 'story'
-    ];
-    const hookType = hookTypes[idx % hookTypes.length];
-
+    if (s >= e) s = Math.max(0, e - 15);
     return {
       id: `clip-${idx + 1}`,
       title: seg.title,
       hook: seg.hook,
+      quote: seg.hook.replace(/["']/g, ""),
       summary: `Hasil ekstraksi otomatis segmen durasi pendek untuk ${topic}.`,
       startTime: Number(s.toFixed(1)),
       endTime: Number(e.toFixed(1)),
       duration: Number((e - s).toFixed(1)),
-      viralScore: 99 - (idx * 2) > 75 ? 99 - (idx * 2) : 75,
-      suggestedCaption: isSports 
-        ? `Momen luar biasa! Gimana analisis kalian? ⚽🔥 #${titleKeywords[0] || 'sports'} #shorts`
-        : `Poin penting yang wajib dicatat. Simpan video ini! 💡 #${titleKeywords[0] || 'tips'} #reels`,
+      viralScore: 99 - idx * 2 > 75 ? 99 - idx * 2 : 75,
+      suggestedCaption: isSports
+        ? `Momen luar biasa! ⚽🔥 #${titleKeywords[0] || 'sports'} #shorts`
+        : `Poin penting yang wajib dicatat! 💡 #${titleKeywords[0] || 'tips'} #reels`,
       tags: isSports ? ['sports', 'highlights'] : ['knowledge', 'tips'],
-      hookType,
-      recommendedFraming: defaultFraming
+      hookType: hookTypes[idx % hookTypes.length],
+      recommendedFraming: defaultFraming,
     };
   });
 }

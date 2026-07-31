@@ -1,4 +1,4 @@
-export interface ClipSegment {
+﻿export interface ClipSegment {
   id: string;
   title: string;
   hook: string;
@@ -9,6 +9,7 @@ export interface ClipSegment {
   viralScore: number; // 0 to 100
   suggestedCaption: string;
   tags: string[];
+  quote?: string;
   hookType: 'question' | 'shocking' | 'story' | 'controversial' | 'insightful';
   recommendedFraming?: FramingMode;
 }
@@ -35,6 +36,7 @@ export interface RenderRequest {
   framingMode: FramingMode;
   subtitleSettings: SubtitleSettings;
   subtitleText?: string;
+  quoteText?: string;
 }
 
 export interface VideoSourceInfo {

@@ -7,6 +7,7 @@ export interface YouTubeVideoInfo {
   duration: number;
   thumbnail: string;
   filePath: string;
+  videoUrl: string;
 }
 
 const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads');
@@ -89,5 +90,6 @@ export async function processYouTubeUrl(url: string): Promise<YouTubeVideoInfo> 
     duration: metadata.duration || 180,
     thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
     filePath: outputFilePath,
+    videoUrl: `/api/video/uploads/${outputFileName}`,
   };
 }

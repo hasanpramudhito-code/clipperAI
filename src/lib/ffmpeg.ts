@@ -31,6 +31,59 @@ export function getVideoDuration(filePath: string): Promise<number> {
   });
 }
 
+/**
+ * Podcast-style quote overlay:
+ * - Semi-transparent dark box di tengah frame
+ * - Tanda kutip besar di atas
+ * - Teks quote bold di tengah
+ * Semua via FFmpeg drawbox + drawtext, tidak butuh library tambahan.
+ */
+function buildQuoteFilter(rawQuote: string, hasFont: boolean): string {
+  const fontParam = hasFont ? `:fontfile='C\\:/Windows/Fonts/arialbd.ttf'` : '';
+  const fontParamLight = hasFont ? `:fontfile='C\\:/Windows/Fonts/arial.ttf'` : '';
+
+  // Sanitasi teks — buang karakter berbahaya untuk FFmpeg filter string
+  const clean = rawQuote
+    .replace(/['""\u201c\u201d\u2018\u2019]/g, '')
+    .replace(/[:=,\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120); // max 120 karakter
+
+  // Wrap teks: ~30 karakter per baris supaya tidak overflow
+  const words = clean.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    if ((current + ' ' + word).trim().length > 30) {
+      if (current) lines.push(current.trim());
+      current = word;
+    } else {
+      current = (current + ' ' + word).trim();
+    }
+  }
+  if (current) lines.push(current.trim());
+
+  // FFmpeg drawtext tidak support multiline — render baris satu per satu
+  const lineHeight = 38;
+  const totalTextH = lines.length * lineHeight;
+  const boxH = totalTextH + 80; // padding atas bawah
+  const boxY = '(h-' + boxH + ')/2';
+
+  // Background box gelap
+  const boxFilter = `drawbox=x=60:y=${boxY}:w=iw-120:h=${boxH}:color=black@0.72:t=fill`;
+
+  // Tanda kutip buka
+  const quoteMarkFilter = `drawtext=text=\u201c${fontParam}:fontcolor=0xF59E0B:fontsize=52:x=(w-tw)/2:y=${boxY}+8`;
+
+  // Baris teks quote
+  const textFilters = lines.map((line, i) => {
+    const y = `${boxY}+52+${i * lineHeight}`;
+    return `drawtext=text='${line}'${fontParamLight}:fontcolor=white:fontsize=26:x=(w-tw)/2:y=${y}:shadowcolor=black@0.8:shadowx=1:shadowy=1`;
+  });
+
+  return [boxFilter, quoteMarkFilter, ...textFilters].join(',');
+}
 export async function processAndRenderClip(request: RenderRequest): Promise<string> {
   const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
   if (!fs.existsSync(uploadsDir)) {
