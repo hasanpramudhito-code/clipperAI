@@ -88,15 +88,19 @@ Setelah 4 tool di atas terinstall, lanjut ke langkah ini.
 
 ### 5. Download Kode dari GitHub
 
-1. Buka halaman repo GitHub yang dibagikan
-2. Klik tombol hijau **"Code"** → pilih **"Download ZIP"**
-3. Ekstrak file ZIP ke folder mana saja, misalnya `C:\clipper`
+**Cara A — Download ZIP (lebih mudah):**
 
-> Alternatif jika kamu punya Git: buka Command Prompt dan jalankan:
-> ```
-> git clone https://github.com/username/nama-repo.git
-> cd nama-repo
-> ```
+1. Buka https://github.com/hasanpramudhito-code/clipperAI
+2. Klik tombol hijau **"Code"** → pilih **"Download ZIP"**
+3. Ekstrak file ZIP ke folder mana saja, misalnya `C:\clipperAI`
+
+**Cara B — Git Clone (jika kamu punya Git):**
+
+Buka Command Prompt lalu jalankan:
+```
+git clone https://github.com/hasanpramudhito-code/clipperAI.git
+cd clipperAI
+```
 
 ---
 
@@ -105,9 +109,9 @@ Setelah 4 tool di atas terinstall, lanjut ke langkah ini.
 1. Buka **Command Prompt**
 2. Masuk ke folder aplikasi:
    ```
-   cd C:\clipper
+   cd C:\clipperAI
    ```
-   (Ganti `C:\clipper` dengan path folder tempat kamu ekstrak tadi)
+   (Sesuaikan dengan folder tempat kamu ekstrak tadi)
 3. Jalankan:
    ```
    npm install
