@@ -58,15 +58,23 @@ export default function Home() {
       if (data.success) {
         setTranscriptSegments(data.transcriptSegments ?? []);
 
-        // 2. Panggil Gemini langsung dari browser (bypass Node network restriction)
-        console.log('Backend OK, memproses analisis klip via Gemini di browser...');
-        const generatedClips = await analyzeVideoForViralClipsClient(
-          data.videoTitle,
-          data.duration,
-          apiKey,
-          data.heatmapData,
-          data.transcriptPromptText
-        );
+        let generatedClips;
+
+        if (data.sportsClips && data.sportsClips.length > 0) {
+          // Video olahraga: gunakan hasil sports analyzer lokal (tidak perlu Gemini)
+          console.log(`Sports clips dari server: ${data.sportsClips.length} klip`);
+          generatedClips = data.sportsClips;
+        } else {
+          // Video non-olahraga: panggil Gemini dari browser
+          console.log('Backend OK, memproses analisis klip via Gemini di browser...');
+          generatedClips = await analyzeVideoForViralClipsClient(
+            data.videoTitle,
+            data.duration,
+            apiKey,
+            data.heatmapData,
+            data.transcriptPromptText
+          );
+        }
 
         setClips(generatedClips);
       }
